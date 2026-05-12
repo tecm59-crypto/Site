@@ -1,0 +1,2801 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flashing3D - Impressão 3D sob demanda</title>
+    <meta name="description"
+        content="Impressão 3D sob demanda de objetos reais saídos do futuro. Escolha do catálogo ou traga sua ideia.">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;800&display=swap');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --neon: #FF5500;
+            --neon2: #FF7733;
+            --neon-glow: rgba(255, 85, 0, 0.5);
+            /* Tema Escuro Original */
+            --bg: #0A0A0A;
+            --surface: #141414;
+            --surface2: #1A1A1A;
+            --text: #FFFFFF;
+            --text-muted: #A1A1AA;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Outfit', sans-serif;
+            overflow-x: hidden;
+            cursor: default;
+        }
+
+        /* ── MOUSE GLOW ── */
+        .mouse-glow {
+            position: fixed;
+            top: -500px;
+            left: -500px;
+            width: 800px;
+            height: 800px;
+            background: radial-gradient(circle, rgba(255, 85, 0, 0.08) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: -1;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.5s ease;
+            opacity: 0;
+        }
+
+        body:hover .mouse-glow {
+            opacity: 1;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--neon);
+            border-radius: 3px;
+        }
+
+        /* ── SPA LOGIC ── */
+        .page {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .page.active {
+            display: block;
+            opacity: 1;
+        }
+
+        /* ── HOW CAROUSEL ── */
+        .how-carousel-wrap {
+            display: flex;
+            gap: 60px;
+            align-items: center;
+            max-width: 1200px;
+            margin: 0 auto;
+            background: var(--surface2);
+            border-radius: 30px;
+            padding: 60px;
+            border: 1px solid var(--border);
+            position: relative;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+        }
+
+        .how-text-side {
+            flex: 1;
+            position: relative;
+            min-height: 250px;
+            z-index: 10;
+        }
+
+        .how-slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transition: all 0.4s;
+            pointer-events: none;
+            transform: translateX(-20px);
+        }
+
+        .how-slide.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(0);
+            position: relative;
+        }
+
+        .how-3d-side {
+            flex: 1.5;
+            height: 500px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle, rgba(255, 85, 0, 0.08) 0%, transparent 60%);
+            border-radius: 30px;
+            overflow: hidden;
+        }
+
+        #how-canvas-3d {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            outline: none;
+            cursor: grab;
+        }
+
+        #how-canvas-3d:active {
+            cursor: grabbing;
+        }
+
+        .how-controls {
+            display: flex;
+            gap: 16px;
+            margin-top: 32px;
+        }
+
+        .how-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .how-btn:hover {
+            background: var(--neon);
+            color: #fff;
+            border-color: var(--neon);
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px var(--neon-glow);
+        }
+
+        .how-dots {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-left: auto;
+        }
+
+        .how-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .how-dot.active {
+            background: var(--neon);
+            transform: scale(1.3);
+        }
+
+        /* ── NOVO LAYOUT: FLOATING NAV ── */
+        .nav-wrapper {
+            position: sticky;
+            top: 15px;
+            z-index: 200;
+            padding: 0 20px;
+        }
+
+        nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(20, 20, 20, .8);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .logo {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 24px;
+            letter-spacing: 3px;
+            cursor: pointer;
+            color: var(--text);
+        }
+
+        .logo .fl {
+            color: var(--neon);
+            text-shadow: 0 0 5px var(--neon-glow);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 32px;
+        }
+
+        .nav-links a {
+            font-size: 13px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 600;
+            letter-spacing: .04em;
+            transition: all .2s;
+            cursor: pointer;
+        }
+
+        .nav-links a:hover {
+            color: var(--neon);
+            transform: translateY(-1px);
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .nav-ig {
+            font-size: 12px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: color .2s;
+            font-weight: 600;
+            letter-spacing: .02em;
+        }
+
+        .nav-ig:hover {
+            color: var(--neon);
+        }
+
+        .nav-cta {
+            background: var(--neon);
+            color: #fff;
+            border: none;
+            padding: 12px 26px;
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            letter-spacing: .04em;
+            transition: all .2s;
+            box-shadow: 0 4px 15px var(--neon-glow);
+        }
+
+        .nav-cta:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px var(--neon-glow);
+            background: var(--neon2);
+        }
+
+        /* ── NOVO LAYOUT: HERO SPLIT ── */
+        .hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 1200px;
+            margin: 0 auto;
+            min-height: 85vh;
+            padding: 40px 20px;
+            gap: 40px;
+            position: relative;
+        }
+
+        .hero-content {
+            flex: 1;
+            max-width: 540px;
+            z-index: 10;
+        }
+
+        .hero-3d {
+            flex: 1;
+            height: 600px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #hero-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .hero-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 85, 0, .1);
+            border: 1px solid rgba(255, 85, 0, .3);
+            padding: 8px 16px;
+            border-radius: 100px;
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--neon);
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            margin-bottom: 24px;
+            width: fit-content;
+            box-shadow: 0 0 10px rgba(255, 85, 0, .15);
+        }
+
+        .tdot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--neon);
+            animation: tdot 2s infinite;
+            box-shadow: 0 0 8px var(--neon);
+        }
+
+        @keyframes tdot {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .25
+            }
+        }
+
+        h1 {
+            font-family: 'Bebas Neue', sans-serif;
+            line-height: 0.9;
+            letter-spacing: 1px;
+            position: relative;
+        }
+
+        .hl1 {
+            font-size: 86px;
+            color: var(--text);
+            display: block;
+        }
+
+        .hl2 {
+            font-size: 86px;
+            color: var(--neon);
+            display: block;
+        }
+
+        .hl3 {
+            font-size: 62px;
+            color: var(--text);
+            display: block;
+            margin-top: 4px;
+        }
+
+        .hl4 {
+            font-size: 62px;
+            color: var(--neon);
+            display: block;
+        }
+
+        .hero-sub {
+            font-size: 15px;
+            color: var(--text-muted);
+            line-height: 1.7;
+            margin: 24px 0 32px;
+        }
+
+        .hero-btns {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+            flex-wrap: wrap;
+        }
+
+        .btn-prim {
+            background: var(--neon);
+            color: #fff;
+            border: none;
+            padding: 22px 54px;
+            border-radius: 100px;
+            font-size: 20px;
+            font-weight: 900;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            transition: all .3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 10px 30px var(--neon-glow);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-prim:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 15px 40px var(--neon-glow);
+            background: var(--neon2);
+        }
+
+        .btn-sec {
+            background: var(--surface);
+            color: var(--text);
+            border: 1.5px solid var(--border);
+            padding: 15px 32px;
+            border-radius: 100px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            transition: all .2s;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02);
+        }
+
+        .btn-sec:hover {
+            border-color: var(--neon);
+            color: var(--neon);
+            background: rgba(255, 85, 0, .05);
+            transform: translateY(-3px);
+        }
+
+        .drag-tip {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 4;
+            font-size: 12px;
+            color: var(--neon);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            background: rgba(255, 85, 0, 0.1);
+            padding: 8px 16px;
+            border-radius: 100px;
+            animation: float 3s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-5px);
+            }
+        }
+
+        /* ── STATS: FLOATING BAR ── */
+        .stats-wrapper {
+            padding: 0 20px;
+        }
+
+        .stats {
+            display: flex;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            max-width: 1000px;
+            margin: -50px auto 60px;
+            border-radius: 24px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.04);
+            position: relative;
+            z-index: 10;
+        }
+
+        .stat {
+            flex: 1;
+            padding: 32px 20px;
+            text-align: center;
+            border-right: 1px solid var(--border);
+        }
+
+        .stat:last-child {
+            border-right: none;
+        }
+
+        .stat-n {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 46px;
+            letter-spacing: 1px;
+            color: var(--text);
+        }
+
+        .stat-l {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 6px;
+            letter-spacing: .06em;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        /* ── CATALOG: MODERN GRID ── */
+        .catalog-wrapper {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 60px 20px;
+        }
+
+        h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 54px;
+            letter-spacing: 1.5px;
+            line-height: 1;
+            color: var(--text);
+            text-align: center;
+        }
+
+        h2 .acc {
+            color: var(--neon);
+        }
+
+        .sec-sub {
+            font-size: 15px;
+            color: var(--text-muted);
+            margin-top: 12px;
+            font-weight: 500;
+            text-align: center;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .cats {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 32px;
+            justify-content: center;
+        }
+
+        .cat {
+            padding: 10px 22px;
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 700;
+            border: 1.5px solid var(--border);
+            background: var(--surface);
+            color: var(--text-muted);
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            transition: all .2s;
+            letter-spacing: .04em;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+        }
+
+        .cat.active,
+        .cat:hover {
+            background: var(--neon);
+            color: #fff;
+            border-color: var(--neon);
+            box-shadow: 0 6px 15px var(--neon-glow);
+            transform: translateY(-2px);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 30px;
+            margin-top: 40px;
+        }
+
+        .card {
+            background: var(--surface);
+            border-radius: 24px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            transition: transform 0.1s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, .03);
+            display: flex;
+            flex-direction: column;
+            transform-style: preserve-3d;
+            perspective: 1000px;
+        }
+
+        .card:hover {
+            border-color: var(--neon);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, .15), 0 0 0 1px var(--neon);
+        }
+
+        .card-thumb {
+            aspect-ratio: 4/3;
+            background: var(--surface2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            transform: translateZ(20px);
+        }
+
+        .card-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .card:hover .card-thumb img {
+            transform: scale(1.1);
+        }
+
+        .badge {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            font-size: 11px;
+            padding: 6px 14px;
+            border-radius: 100px;
+            font-weight: 800;
+            letter-spacing: .08em;
+            backdrop-filter: blur(4px);
+            z-index: 2;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
+        }
+
+        .b-hot {
+            background: var(--neon);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, .2);
+        }
+
+        .b-new {
+            background: #10b981;
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, .2);
+        }
+
+        .card-body {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .card-cat {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: .12em;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .card-name {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 28px;
+            letter-spacing: 1px;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+
+        .card-desc {
+            font-size: 14px;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 24px;
+            flex: 1;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .card-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-top: 1px solid var(--border);
+            padding-top: 16px;
+        }
+
+        .price {
+            font-weight: 800;
+            font-size: 18px;
+            color: var(--text);
+        }
+
+        .price span {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .btn-ped {
+            background: transparent;
+            color: var(--neon);
+            border: 2px solid var(--neon);
+            padding: 10px 22px;
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            transition: all .2s;
+        }
+
+        .card:hover .btn-ped {
+            background: var(--neon);
+            color: #fff;
+            box-shadow: 0 4px 12px var(--neon-glow);
+        }
+
+        /* ── MODAL ── */
+        #modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+            padding: 20px;
+        }
+
+        #modal-overlay.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .product-modal {
+            background: var(--surface);
+            width: 100%;
+            max-width: 440px;
+            border-radius: 24px;
+            border: none;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.3);
+            transform: translateY(30px) scale(0.95);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+        }
+
+        #modal-overlay.active .product-modal {
+            transform: translateY(0) scale(1);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            z-index: 5;
+            transition: all 0.2s;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-close:hover {
+            background: var(--neon);
+            transform: scale(1.1) rotate(90deg);
+        }
+
+        .modal-thumb {
+            aspect-ratio: 4/3;
+            background: var(--surface2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .modal-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .carousel {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .carousel img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        .carousel img.active {
+            opacity: 1;
+            z-index: 1;
+        }
+
+        .carousel-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.4);
+            color: #fff;
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 2;
+            transition: background 0.2s;
+            font-size: 14px;
+            backdrop-filter: blur(4px);
+        }
+
+        .carousel-btn:hover {
+            background: var(--neon);
+        }
+
+        .carousel-prev {
+            left: 16px;
+        }
+
+        .carousel-next {
+            right: 16px;
+        }
+
+        .carousel-dots {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            z-index: 2;
+        }
+
+        .carousel-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.4);
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .carousel-dot.active {
+            background: var(--neon);
+            transform: scale(1.2);
+        }
+
+        .modal-body {
+            padding: 32px;
+            text-align: center;
+        }
+
+        .modal-code {
+            display: inline-block;
+            background: rgba(255, 85, 0, .1);
+            color: var(--neon);
+            border: 1px solid rgba(255, 85, 0, .3);
+            padding: 6px 16px;
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 800;
+            margin-bottom: 16px;
+            letter-spacing: 1.5px;
+        }
+
+        .modal-name {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 38px;
+            color: var(--text);
+            margin-bottom: 12px;
+            letter-spacing: 1px;
+        }
+
+        .modal-desc {
+            font-size: 15px;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+
+        .modal-price {
+            font-weight: 800;
+            font-size: 28px;
+            color: var(--neon);
+            margin-bottom: 32px;
+        }
+
+        .modal-price span {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+            display: block;
+            margin-top: 6px;
+        }
+
+        .btn-quero {
+            width: 100%;
+            background: var(--neon);
+            color: #fff;
+            border: none;
+            padding: 20px;
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 800;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            box-shadow: 0 8px 20px var(--neon-glow);
+            transition: all 0.2s;
+            letter-spacing: 1px;
+        }
+
+        .btn-quero:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 15px 30px var(--neon-glow);
+            background: var(--neon2);
+        }
+
+        /* ── HOW: 4 COLUMNS ── */
+        .how-wrapper {
+            background: var(--surface);
+            padding: 80px 20px;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .how-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .how-inner h2 {
+            margin-bottom: 48px;
+        }
+
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+        }
+
+        .step {
+            background: var(--bg);
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            padding: 32px 24px;
+            transition: all .3s;
+        }
+
+        .step:hover {
+            border-color: var(--neon);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, .04), 0 0 0 1px var(--neon);
+            transform: translateY(-5px);
+        }
+
+        .step-n {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(255, 85, 0, .1);
+            border: 1.5px solid rgba(255, 85, 0, .4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 24px;
+            color: var(--neon);
+            margin-bottom: 20px;
+        }
+
+        .step-t {
+            font-weight: 800;
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: var(--text);
+        }
+
+        .step-d {
+            font-size: 14px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        /* ── CONTACT: CENTERED CARDS ── */
+        .contact-wrapper {
+            padding: 80px 20px;
+            background: var(--bg);
+        }
+
+        .contact-inner {
+            max-width: 800px;
+            margin: 0 auto;
+            text-align: center;
+        }
+
+        .contact-inner h2 {
+            margin-bottom: 12px;
+        }
+
+        .contact-inner .sec-sub {
+            margin-bottom: 40px;
+        }
+
+        .ctact-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .cta-card {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            padding: 24px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            cursor: pointer;
+            transition: all .3s;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, .03);
+        }
+
+        .cta-card:hover {
+            border-color: var(--neon);
+            background: rgba(255, 85, 0, .02);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, .06);
+        }
+
+        .cta-ico {
+            width: 60px;
+            height: 60px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+
+        .ico-wpp {
+            background: rgba(37, 211, 102, .15);
+            color: #25D366;
+        }
+
+        .ico-ig {
+            background: rgba(255, 85, 0, .15);
+            color: var(--neon);
+        }
+
+        .cta-info {
+            text-align: left;
+        }
+
+        .cta-l {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: .1em;
+            font-weight: 800;
+        }
+
+        .cta-v {
+            font-weight: 800;
+            font-size: 18px;
+            margin-top: 6px;
+            color: var(--text);
+        }
+
+        /* ── FOOTER ── */
+        footer {
+            background: var(--surface);
+            padding: 40px 20px;
+            border-top: 1px solid var(--border);
+        }
+
+        .foot-in {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .foot-logo {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 28px;
+            letter-spacing: 3px;
+            color: var(--text);
+        }
+
+        .foot-logo .fl {
+            color: var(--neon);
+        }
+
+        .foot-links {
+            display: flex;
+            gap: 32px;
+        }
+
+        .foot-links a {
+            font-size: 14px;
+            color: var(--text-muted);
+            text-decoration: none;
+            cursor: pointer;
+            transition: color .2s;
+            font-weight: 700;
+        }
+
+        .foot-links a:hover {
+            color: var(--neon);
+        }
+
+        .foot-copy {
+            font-size: 13px;
+            color: #999;
+        }
+
+        /* ── RESPONSIVE MEDIA QUERIES ── */
+        @media (max-width: 992px) {
+            .hero {
+                flex-direction: column;
+                text-align: center;
+                padding-top: 20px;
+                gap: 0;
+                min-height: auto;
+            }
+
+            .hero-content {
+                max-width: 100%;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .hero-3d {
+                width: 100%;
+                height: 450px;
+                margin-top: -20px;
+            }
+
+            .hero-tag {
+                margin: 0 auto 20px;
+            }
+
+            .hero-btns {
+                justify-content: center;
+            }
+
+            .drag-tip {
+                bottom: auto;
+                top: 10px;
+                right: 50%;
+                transform: translateX(50%);
+                animation: none;
+                background: transparent;
+                padding: 0;
+            }
+
+            .how-carousel-wrap {
+                flex-direction: column-reverse;
+                padding: 24px;
+            }
+
+            .how-3d-side {
+                width: 100%;
+                height: 250px;
+            }
+
+            .how-text-side {
+                min-height: 200px;
+                text-align: center;
+            }
+
+            .how-controls {
+                justify-content: center;
+            }
+
+            .how-dots {
+                margin-left: 0;
+            }
+
+            .how-slide .step-n {
+                margin: 0 auto 20px;
+            }
+
+            .steps {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .nav-wrapper {
+                padding: 10px;
+            }
+
+            nav {
+                padding: 12px 20px;
+                border-radius: 20px;
+            }
+
+            .nav-links {
+                display: none;
+            }
+
+            .nav-ig {
+                display: none;
+            }
+
+            .nav-cta {
+                padding: 10px 20px;
+                font-size: 12px;
+            }
+
+            .hl1,
+            .hl2 {
+                font-size: 64px;
+            }
+
+            .hl3,
+            .hl4 {
+                font-size: 48px;
+            }
+
+            .hero-sub {
+                font-size: 14px;
+                max-width: 100%;
+            }
+
+            .stats {
+                flex-direction: column;
+                max-width: calc(100% - 40px);
+                margin: -30px auto 40px;
+            }
+
+            .stat {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                padding: 24px 20px;
+            }
+
+            .stat:last-child {
+                border-bottom: none;
+            }
+
+            h2 {
+                font-size: 42px;
+            }
+
+            .catalog-wrapper,
+            .how-wrapper,
+            .contact-wrapper {
+                padding: 50px 20px;
+            }
+
+            .steps,
+            .ctact-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .cta-card {
+                justify-content: flex-start;
+            }
+
+            .foot-in {
+                flex-direction: column;
+                gap: 20px;
+                text-align: center;
+            }
+
+            /* Ajustes para elementos ampliados no mobile */
+            .btn-prim {
+                padding: 16px 36px;
+                font-size: 16px;
+                width: 100%;
+                max-width: 300px;
+            }
+
+            .step-d {
+                font-size: 18px !important;
+            }
+
+            .step-t {
+                font-size: 22px !important;
+            }
+        }
+
+
+
+    
+/* FUNDO ANIMADO */
+body::before {
+content:"";
+position:fixed; inset:-20%;
+background:
+radial-gradient(circle at 20% 30%, rgba(255,85,0,0.18), transparent 35%),
+radial-gradient(circle at 80% 40%, rgba(255,120,50,0.12), transparent 35%),
+radial-gradient(circle at 50% 80%, rgba(255,85,0,0.14), transparent 40%);
+filter: blur(90px);
+animation: waveMove 18s ease-in-out infinite alternate;
+z-index:-1;
+}
+@keyframes waveMove {0%{transform:translate(-5%,-5%) scale(1)}100%{transform:translate(5%,5%) scale(1.2)}}
+.hero-content{background:rgba(10,10,10,.55);backdrop-filter:blur(18px);padding:40px;border-radius:32px;border:1px solid rgba(255,255,255,.08);}
+.nav-cta{padding:18px 42px;font-size:16px;font-weight:900;background:linear-gradient(135deg,var(--neon),var(--neon2));box-shadow:0 0 35px rgba(255,85,0,.45);animation:pulseCTA 2s infinite;}
+@keyframes pulseCTA {0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.steps{gap:32px}.step{padding:42px 32px}.step-t{font-size:28px; margin-bottom:15px;}.step-d{font-size:24px;line-height:1.6;color:#e4e4e7;font-weight:300}.step-n{width:80px;height:80px;font-size:38px}
+
+</style>
+</head>
+
+<body>
+
+    <!-- FLOATING NAV -->
+    <div class="nav-wrapper">
+        <nav>
+            <div class="logo" aria-label="Flashing 3D Home" onclick="changePage('home')"><span
+                    class="fl">FLASHING</span>3D</div>
+            <div class="nav-links">
+                <a onclick="changePage('home')">Início</a>
+                <a onclick="changePage('catalogo')">Catálogo</a>
+                <a onclick="goTo('.contact-wrapper')">Contato</a>
+            </div>
+            <div class="nav-right">
+                <span class="nav-ig" onclick="openIG()" aria-label="Instagram">@theflashtechltda</span>
+                <button class="nav-cta" onclick="openWA()" aria-label="🚀 Fazer meu pedido via WhatsApp">🚀 Fazer meu pedido</button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- PAGES CONTAINER -->
+    <div id="page-home" class="page active">
+
+        <!-- HERO SPLIT -->
+        <section class="hero">
+            <div class="hero-content">
+                <div class="hero-tag">
+                    <div class="tdot"></div>Impressão 3D sob demanda
+                </div>
+                <h1>
+                    <span class="hl1">OBJETOS</span>
+                    <span class="hl2">REAIS</span>
+                    <span class="hl3">SAÍDOS DO</span>
+                    <span class="hl4">FUTURO.</span>
+                </h1>
+                <p class="hero-sub">Escolha do catálogo ou traga sua ideia — a Flashing 3D imprime qualquer objeto em 3D
+                    com filamento de alta qualidade.</p>
+                <div class="hero-btns">
+                    <button class="btn-prim" onclick="changePage('catalogo')">Ver catálogo</button>
+                    <button class="btn-sec" onclick="goTo('.how-wrapper')">Como funciona</button>
+                </div>
+            </div>
+            <div class="hero-3d">
+                <canvas id="hero-canvas"></canvas>
+                <div class="drag-tip" style="color:var(--neon);">⚡ Interaja com o Raio 3D</div>
+            </div>
+        </section>
+
+        <!-- STATS -->
+        <div class="stats-wrapper">
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-n">200+</div>
+                    <div class="stat-l">modelos disponíveis</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-n">48H</div>
+                    <div class="stat-l">prazo de entrega</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-n">100%</div>
+                    <div class="stat-l">personalizado</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-n">★5.0</div>
+                    <div class="stat-l">avaliação</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CATALOG -->
+    </div> <!-- end page-home -->
+
+    <div id="page-catalogo" class="page">
+        <section class="catalog-wrapper">
+            <h2>CATÁLOGO <span class="acc">3D</span></h2>
+            <p class="sec-sub">Escolha um produto para ver os detalhes e pedir via WhatsApp.</p>
+            <div class="cats">
+                <button class="cat active" onclick="filterCat(this,'all')">Todos</button>
+                <button class="cat" onclick="filterCat(this,'casa')">Para Casa</button>
+                <button class="cat" onclick="filterCat(this,'chave')">Chaveiros</button>
+                <button class="cat" onclick="filterCat(this,'suporte')">Suportes</button>
+                <button class="cat" onclick="filterCat(this,'action')">Action Figure</button>
+                <button class="cat" onclick="filterCat(this,'busto')">Bustos</button>
+                <button class="cat" onclick="filterCat(this,'deco')">Decorativos</button>
+                <button class="cat" onclick="filterCat(this,'tech')">Tecnologia</button>
+            </div>
+
+            <div class="grid" id="grid">
+                <div class="card" data-cat="casa" data-code="#CASA-01" data-title="Organizador de Mesa"
+                    data-desc="Porta-canetas modular e elegante para seu escritório com acabamento premium."
+                    data-price="R$ 35,00" data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb">
+                        <img src="3d_organizador_1778282636793.png" alt="Organizador de Mesa 3D">
+                        <span class="badge b-hot">POPULAR</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="card-cat">Para Casa</div>
+                        <div class="card-name">Organizador de Mesa</div>
+                        <div class="card-desc">Porta-canetas modular e elegante para seu escritório com acabamento
+                            premium.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 35,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" data-cat="chave" data-code="#CHAV-01" data-title="Chaveiro Personalizado"
+                    data-desc="Nome, símbolo ou personagem favorito. Impressão super detalhada em tamanho de bolso."
+                    data-price="R$ 15,00" data-price-sub="acima de 10 un: R$ 7,50" onclick="openProductModal(this)">
+                    <div class="card-thumb">
+                        <img src="3d_chaveiro_1778282886524.png" alt="Chaveiro Personalizado 3D">
+                        <span class="badge b-new">NOVO</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Chaveiro Personalizado</div>
+                        <div class="card-desc">Nome, símbolo ou personagem favorito. Impressão super detalhada em
+                            tamanho de bolso.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 15,00 <span>acima de 10 un: R$ 7,50</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" data-cat="action" data-code="#ACT-01" data-title="Herói Personalizado"
+                    data-desc="Seu personagem favorito impresso com detalhes incríveis e precisão cirúrgica."
+                    data-price="Por grama" data-price-sub="~ R$ 0,50 a 0,75/g" onclick="openProductModal(this)">
+                    <div class="card-thumb">
+                        <img src="3d_actionfigure_1778283043664.png" alt="Action Figure 3D">
+                        <span class="badge b-hot">POPULAR</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Herói Personalizado</div>
+                        <div class="card-desc">Seu personagem favorito impresso com detalhes incríveis e precisão
+                            cirúrgica.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" data-cat="busto" data-code="#BST-01" data-title="Busto Clássico"
+                    data-desc="Réplicas históricas, esculturas gregas ou seu artista favorito em formato de busto de alta fidelidade."
+                    data-price="Por grama" data-price-sub="~ R$ 0,50 a 0,75/g" onclick="openProductModal(this)">
+                    <div class="card-thumb">
+                        <img src="3d_busto_1778283056594.png" alt="Busto Clássico 3D">
+                    </div>
+                    <div class="card-body">
+                        <div class="card-cat">Bustos</div>
+                        <div class="card-name">Busto Clássico</div>
+                        <div class="card-desc">Réplicas históricas ou personagens com alta fidelidade e resolução.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" data-cat="deco" data-code="#DEC-01" data-title="Vaso Geométrico"
+                    data-desc="Design moderno, minimalista e leve. Ideal para plantas secas e decoração contemporânea."
+                    data-price="R$ 45,00" data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb">
+                        <img src="3d_vaso_1778283080150.png" alt="Vaso Decorativo 3D">
+                        <span class="badge b-new">NOVO</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="card-cat">Decorativos</div>
+                        <div class="card-name">Vaso Geométrico</div>
+                        <div class="card-desc">Design moderno, minimalista e leve. Ideal para plantas secas.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 45,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" data-cat="suporte" data-code="#SUP-01" data-title="Suporte para Celular"
+                    data-desc="Suporte de mesa ergonômico e super resistente para trabalhar e fazer videochamadas."
+                    data-price="R$ 28,00" data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb">
+                        <img src="3d_suporte_1778283102319.png" alt="Suporte para Celular 3D">
+                    </div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Suporte para Celular</div>
+                        <div class="card-desc">Suporte de mesa ergonômico e super resistente para celular.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 28,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NOVOS SUPORTES -->
+                <div class="card" data-cat="suporte" data-code="#SUP-02" data-title="Suporte para Notebook"
+                    data-desc="Ergonômico e resistente, ideal para trabalhar com conforto." data-price="R$ 45,00"
+                    data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte Notebook"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Suporte para Notebook</div>
+                        <div class="card-desc">Ergonômico e resistente, ideal para trabalhar com conforto.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 45,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-03" data-title="Suporte para Capacete"
+                    data-desc="Organize seu capacete de moto ou bike com estilo." data-price="R$ 55,00"
+                    data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte Capacete"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Suporte para Capacete</div>
+                        <div class="card-desc">Organize seu capacete de moto ou bike com estilo na parede.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 55,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-04" data-title="Garrafa de Bicicleta"
+                    data-desc="Suporte leve e super resistente para suas pedaladas longas." data-price="R$ 30,00"
+                    data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte Garrafa"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Garrafa de Bicicleta</div>
+                        <div class="card-desc">Suporte leve e super resistente para suas pedaladas longas.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 30,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-05" data-title="Suporte para Banheiro"
+                    data-desc="Praticidade e design moderno para organizar seus itens no banheiro."
+                    data-price="R$ 35,00" data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte Banheiro"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Suporte de Banheiro</div>
+                        <div class="card-desc">Praticidade e design moderno para organizar seus itens no banheiro.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 35,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-06" data-title="Suporte Fone de Ouvido"
+                    data-desc="Mantenha seu setup organizado com este suporte elegante e firme." data-price="R$ 40,00"
+                    data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte Fone"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Suporte Fone de Ouvido</div>
+                        <div class="card-desc">Mantenha seu setup organizado com este suporte elegante e firme.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 40,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-07" data-title="Suporte para Controle"
+                    data-desc="Exiba e proteja seu controle de videogame com um encaixe perfeito." data-price="R$ 30,00"
+                    data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte Controle"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Suporte para Controle</div>
+                        <div class="card-desc">Exiba e proteja seu controle de videogame com um encaixe perfeito.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 30,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-08" data-title="Suporte 2 em 1 PS5/Xbox"
+                    data-desc="Acomoda seu controle e headset no mesmo stand. O combo perfeito." data-price="R$ 60,00"
+                    data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte 2 em 1"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Suporte 2 em 1</div>
+                        <div class="card-desc">Acomoda seu controle e headset no mesmo stand. O combo perfeito.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 60,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-09" data-title="Suporte Caneca de Mesa"
+                    data-desc="Evite acidentes com líquidos e ganhe espaço na sua área de trabalho."
+                    data-price="R$ 25,00" data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte Caneca"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Suporte Caneca de Mesa</div>
+                        <div class="card-desc">Evite acidentes com líquidos e ganhe espaço na sua área de trabalho.
+                        </div>
+                        <div class="card-foot">
+                            <div class="price">R$ 25,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-10" data-title="Parede para Controles"
+                    data-desc="Organização diretamente na parede para seus controles remotos ou de TV."
+                    data-price="R$ 20,00" data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte de Parede"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Parede para Controles</div>
+                        <div class="card-desc">Organização diretamente na parede para seus controles remotos.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 20,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-11" data-title="Vertical para Tablet"
+                    data-desc="Ideal para leitura, assistir vídeos ou usar como segunda tela." data-price="R$ 35,00"
+                    data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte Tablet"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Vertical para Tablet</div>
+                        <div class="card-desc">Ideal para leitura, assistir vídeos ou usar como segunda tela.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 35,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="suporte" data-code="#SUP-12" data-title="Suporte para 2 Joycons"
+                    data-desc="Encaixe perfeito e prático para guardar dois controles do seu Switch."
+                    data-price="R$ 25,00" data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_suporte_1778283102319.png" alt="Suporte Joycons"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Suportes</div>
+                        <div class="card-name">Suporte p/ 2 Joycons</div>
+                        <div class="card-desc">Encaixe perfeito e prático para guardar dois controles do seu Switch.
+                        </div>
+                        <div class="card-foot">
+                            <div class="price">R$ 25,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NOVOS CHAVEIROS -->
+                <div class="card" data-cat="chave" data-code="#CHAV-02" data-title="Chaveiro Copa"
+                    data-desc="Chaveiros temáticos para torcer e celebrar o futebol." data-price="R$ 15,00"
+                    data-price-sub="valor fixo"
+                    data-images="Chaveiro copa 1.png,Chaveiro copa 2.png,Chaveiro copa 3.png,Chaveiro copa 4.png,Chaveiro copa 5.png,Chaveiro copa 6.png,Chaveiro copa 7.png,Chaveiro copa 8.png,Chaveiro copa 9.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Chaveiro copa 1.png" alt="Chaveiro Copa"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Chaveiro Copa</div>
+                        <div class="card-desc">Chaveiros temáticos para torcer e celebrar o futebol.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 15,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="chave" data-code="#CHAV-03" data-title="Chaveiro de Nome"
+                    data-desc="Seu nome ou de quem você ama impresso em 3D com estilo." data-price="R$ 18,00"
+                    data-price-sub="personalizado"
+                    data-images="Chaveiro nome personalizado 1.png,Chaveiro nome personalizado 2.png,Chaveiro nome personalizado 3.png,Chaveiro nome personalizado 4.png,Chaveiro nome personalizado 5.png,Chaveiro nome personalizado 6.png,Chaveiro nome personalizado 7.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Chaveiro nome personalizado 1.png" alt="Chaveiro Nome"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Chaveiro de Nome</div>
+                        <div class="card-desc">Seu nome ou de quem você ama impresso em 3D com estilo.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 18,00 <span>personalizado</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="chave" data-code="#CHAV-04" data-title="Chaveiro Profissão"
+                    data-desc="Símbolos de engenharia, medicina, direito e muito mais." data-price="R$ 15,00"
+                    data-price-sub="valor fixo"
+                    data-images="Profissão 1.png,Profissão 2.png,Profissão 3.png,Profissão 4.png,Profissão 5.png,Profissão 6.png,Profissão 7.png,Profissão 8.png,Profissão 9.png,Profissão 10.png,Profissão 11.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Profissão 1.png" alt="Chaveiro Profissão"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Chaveiro Profissão</div>
+                        <div class="card-desc">Símbolos de engenharia, medicina, direito e muito mais.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 15,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="chave" data-code="#CHAV-05" data-title="Chaveiro Jogos"
+                    data-desc="Logos de jogos e consoles para os verdadeiros gamers." data-price="R$ 15,00"
+                    data-price-sub="valor fixo"
+                    data-images="Chaveiro jogos 1.png,Chaveiro jogos 2.png,Chaveiro jogos 3.png,Chaveiro jogos 4.png,Chaveiro jogos 5.png,Chaveiro jogos 6.png,Chaveiro jogos 7.png,Chaveiro jogos 8.png,Chaveiro jogos 9.png,Chaveiro jogos 10.png,Chaveiro jogos 11.png,Chaveiro jogos 12.png,Chaveiro jogos 13.png,Chaveiro jogos 14.png,Chaveiro jogos 15.png,Chaveiro jogos 16.png,Chaveiro jogos 17.png,Chaveiro jogos 18.png,Chaveiro jogos 19.png,Chaveiro jogos 20.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Chaveiro jogos 1.png" alt="Chaveiro Jogos"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Chaveiro Jogos</div>
+                        <div class="card-desc">Logos de jogos e consoles para os verdadeiros gamers.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 15,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="chave" data-code="#CHAV-06" data-title="Chaveiro Carros"
+                    data-desc="Emblemas das suas marcas de carros favoritas." data-price="R$ 15,00"
+                    data-price-sub="valor fixo"
+                    data-images="Chaveiro Car Logos 1.png,Chaveiro Car Logos 2.png,Chaveiro Car Logos 3.png,Chaveiro Car Logos 4.png,Chaveiro Car Logos 5.png,Chaveiro Car Logos 6.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Chaveiro Car Logos 1.png" alt="Chaveiro Carros"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Chaveiro Carros</div>
+                        <div class="card-desc">Emblemas das suas marcas automotivas favoritas.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 15,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="chave" data-code="#CHAV-07" data-title="Chaveiro Formula 1"
+                    data-desc="Pistas clássicas e escuderias da F1 em miniatura." data-price="R$ 18,00"
+                    data-price-sub="valor fixo"
+                    data-images="Chaveiros F1 .png,Chaveiros F1 (2).png,Chaveiros F1 (3).png,Chaveiros F1 (4).png,Chaveiros F1 (5).png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Chaveiros F1 .png" alt="Chaveiro F1"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Chaveiro Formula 1</div>
+                        <div class="card-desc">Pistas clássicas e escuderias da F1 em miniatura.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 18,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="chave" data-code="#CHAV-08" data-title="Chaveiro Gymrats"
+                    data-desc="Halteres, anilhas e frases para quem ama academia." data-price="R$ 15,00"
+                    data-price-sub="valor fixo"
+                    data-images="Chaveiro Gym Rats 1.png,Chaveiro Gym Rats 2.png,Chaveiro Gym Rats 3.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Chaveiro Gym Rats 1.png" alt="Chaveiro Gym"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Chaveiro Gymrats</div>
+                        <div class="card-desc">Halteres, anilhas e itens para quem ama academia.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 15,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="chave" data-code="#CHAV-09" data-title="Chaveiro Apito"
+                    data-desc="Apito funcional e compacto, impresso de uma só vez." data-price="R$ 12,00"
+                    data-price-sub="valor fixo" data-images="Chaveiro de Apito .png" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Chaveiro de Apito .png" alt="Chaveiro Apito"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Chaveiro Apito</div>
+                        <div class="card-desc">Apito super barulhento e funcional, compacto para carregar.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 12,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="chave" data-code="#CHAV-10" data-title="Mini Ninjas"
+                    data-desc="Pequenos guerreiros simpáticos para enfeitar suas chaves." data-price="R$ 15,00"
+                    data-price-sub="valor fixo"
+                    data-images="Chaveiro Mini Ninjas 1.png,Chaveiro Mini Ninjas 2.png,Chaveiro Mini Ninjas 3.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Chaveiro Mini Ninjas 1.png" alt="Mini Ninjas"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Chaveiros</div>
+                        <div class="card-name">Mini Ninjas</div>
+                        <div class="card-desc">Pequenos guerreiros simpáticos para enfeitar suas chaves.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 15,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NOVOS ITENS DIVERSOS -->
+                <div class="card" data-cat="tech" data-code="#TEC-02" data-title="Keycaps Mecânico"
+                    data-desc="Teclas personalizadas (artesanais) para dar um toque especial no seu teclado."
+                    data-price="R$ 20,00" data-price-sub="unidade" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_actionfigure_1778283043664.png" alt="Keycaps"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Tecnologia</div>
+                        <div class="card-name">Keycaps Mecânico</div>
+                        <div class="card-desc">Teclas personalizadas para destacar seu teclado mecânico.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 20,00 <span>unidade</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="casa" data-code="#CASA-01" data-title="Organizador de Mesa"
+                    data-desc="Mantenha sua mesa limpa e seus itens organizados com muito estilo." data-price="R$ 45,00"
+                    data-price-sub="valor fixo" data-images="Organizador de mesa1.png,Organizador de mesa 2.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Organizador de mesa1.png" alt="Organizador de Mesa"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Para Casa</div>
+                        <div class="card-name">Organizador de Mesa</div>
+                        <div class="card-desc">Mantenha sua mesa limpa e seus itens organizados com muito estilo.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 45,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="casa" data-code="#CASA-02" data-title="Lixeira de Mesa"
+                    data-desc="Mini lixeira com tampa basculante para pequenos resíduos na mesa." data-price="R$ 40,00"
+                    data-price-sub="valor fixo"
+                    data-images="Lixeira de mesa 1.png,Lixeira de mesa 2.png,Lixeira de mesa 3.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Lixeira de mesa 1.png" alt="Lixeira de Mesa"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Para Casa</div>
+                        <div class="card-name">Lixeira de Mesa</div>
+                        <div class="card-desc">Mini lixeira com tampa basculante para pequenos resíduos.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 40,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="casa" data-code="#CASA-03" data-title="Copo Monster"
+                    data-desc="Copo estilizado em formato de monstro. Divertido e diferente." data-price="R$ 55,00"
+                    data-price-sub="valor fixo" data-images="Copo Monster Cor personalizavel.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Copo Monster Cor personalizavel.png" alt="Copo Monster"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Para Casa</div>
+                        <div class="card-name">Copo Monster</div>
+                        <div class="card-desc">Copo estilizado em formato de monstro. Divertido e diferente.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 55,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="casa" data-code="#CASA-04" data-title="Porta Canetas Monster"
+                    data-desc="Assuste a desorganização! Um monstrinho devorador de canetas." data-price="R$ 45,00"
+                    data-price-sub="valor fixo" data-images="Porta Canetas Monster.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Porta Canetas Monster.png" alt="Porta Canetas Monster"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Para Casa</div>
+                        <div class="card-name">Porta Canetas Monster</div>
+                        <div class="card-desc">Um monstrinho simpático para engolir suas canetas espalhadas.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 45,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-02" data-title="Mascotes de Time"
+                    data-desc="Seja do seu time do coração ou de e-sports, tenha o mascote na sua estante."
+                    data-price="Por grama" data-price-sub="~ R$ 0,50 a 0,75/g" data-images="Mascotes de Time.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Mascotes de Time.png" alt="Mascotes de Time"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Mascotes de Time</div>
+                        <div class="card-desc">O mascote do seu time do coração impresso em alta qualidade.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-03" data-title="Mario Articulado"
+                    data-desc="Action figure do Super Mario articulado impresso em 3D. Riqueza de detalhes e cores vibrantes."
+                    data-price="Por grama" data-price-sub="consultar valor"
+                    data-images="Mario-front.png,Mario-sitting.png,Mario-back.png,Mario-side.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Mario-front.png" alt="Mario Articulado"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Mario Articulado</div>
+                        <div class="card-desc">Action figure articulado do Super Mario com riqueza de detalhes e cores.
+                        </div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>consultar valor</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="deco" data-code="#DEC-02" data-title="Vasos para Flores"
+                    data-desc="Diversos modelos e texturas para dar vida às suas plantas e suculentas."
+                    data-price="R$ 35,00" data-price-sub="a partir de" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_vaso_1778283080150.png" alt="Vasos para Flores"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Decorativos</div>
+                        <div class="card-name">Vasos para Flores</div>
+                        <div class="card-desc">Diversos modelos e texturas para dar vida às suas suculentas.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 35,00 <span>a partir de</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="deco" data-code="#DEC-03" data-title="Nº Porta Sci-Fi"
+                    data-desc="Número da sua casa ou apartamento com fontes futuristas impressionantes."
+                    data-price="R$ 40,00" data-price-sub="valor fixo" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="3d_busto_1778283056594.png" alt="Numero Porta Sci-Fi"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Decorativos</div>
+                        <div class="card-name">Nº Porta Sci-Fi</div>
+                        <div class="card-desc">Número da sua casa com fontes futuristas impressionantes.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 40,00 <span>valor fixo</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NOVAS ACTION FIGURES -->
+                <div class="card" data-cat="action" data-code="#ACT-04" data-title="Actions Minecraft"
+                    data-desc="Action figure inspirado no universo Minecraft. Impressão 3D de alta qualidade."
+                    data-price="Por grama" data-price-sub="~ R$ 0,50 a 0,75/g" data-images="Actions Minecraft .png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Actions Minecraft .png" alt="Actions Minecraft"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Actions Minecraft</div>
+                        <div class="card-desc">Action figure inspirado no universo Minecraft. Impressão 3D de alta
+                            qualidade.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-05" data-title="Deadpool Urbano"
+                    data-desc="Incrível figure do Deadpool Urbano. Detalhes super realistas." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g" data-images="Deadpool Urbano front.png,Deadpool Urbano back.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Deadpool Urbano front.png" alt="Deadpool Urbano"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Deadpool Urbano</div>
+                        <div class="card-desc">Incrível figure do Deadpool Urbano. Detalhes super realistas.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-06" data-title="Escanor"
+                    data-desc="O poderoso Escanor em versão colecionável impresso em 3D." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g" data-images="Escanor Front.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Escanor Front.png" alt="Escanor"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Escanor</div>
+                        <div class="card-desc">O poderoso Escanor em versão colecionável impresso em 3D.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-07" data-title="Groot Action Figure"
+                    data-desc="I am Groot! Perfeito para decorar seu espaço." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g" data-images="Groot Action Figure front.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Groot Action Figure front.png" alt="Groot Action Figure"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Groot Action Figure</div>
+                        <div class="card-desc">I am Groot! Perfeito para decorar seu espaço.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-08" data-title="Homem de ferro"
+                    data-desc="Armadura clássica do Homem de Ferro em detalhes." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g" data-images="Homem de ferro front.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Homem de ferro front.png" alt="Homem de ferro"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Homem de ferro</div>
+                        <div class="card-desc">Armadura clássica do Homem de Ferro em detalhes.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-09" data-title="Miles Morales Spiderman"
+                    data-desc="Miles Morales em pose de ação, impresso em alta resolução." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g"
+                    data-images="Miles Morales Spiderman sitting.png,Miles Molares Spiderman sitting 2.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Miles Morales Spiderman sitting.png"
+                            alt="Miles Morales Spiderman"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Miles Morales Spiderman</div>
+                        <div class="card-desc">Miles Morales em pose única, impresso em alta resolução.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-10" data-title="Pantera Negra"
+                    data-desc="Wakanda Forever! Figure incrível do Pantera Negra." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g" data-images="Pantera Negra fronte .png,Pantera negra side.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Pantera Negra fronte .png" alt="Pantera Negra"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Pantera Negra</div>
+                        <div class="card-desc">Wakanda Forever! Figure incrível do Pantera Negra.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-11" data-title="Spiderman Urbano"
+                    data-desc="O amigão da vizinhança em traje urbano." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g" data-images="Spiderman Urbano front.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Spiderman Urbano front.png" alt="Spiderman Urbano"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Spiderman Urbano</div>
+                        <div class="card-desc">O amigão da vizinhança em traje urbano.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-12" data-title="Walter White"
+                    data-desc="Say my name. Miniatura detalhada do famoso personagem." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g"
+                    data-images="Walter White front 2.png,Walter White mini front 1.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Walter White front 2.png" alt="Walter White"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Walter White</div>
+                        <div class="card-desc">Say my name. Miniatura detalhada do famoso personagem.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="action" data-code="#ACT-13" data-title="Darth Vader"
+                    data-desc="O lado sombrio da Força em sua estante." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g" data-images="darth vader front.png,darth vader back.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="darth vader front.png" alt="Darth Vader"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Action Figure</div>
+                        <div class="card-name">Darth Vader</div>
+                        <div class="card-desc">O lado sombrio da Força em sua estante.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NOVOS BUSTOS -->
+                <div class="card" data-cat="busto" data-code="#BUS-03" data-title="Black Spiderman"
+                    data-desc="Busto impressionante com o traje negro do Homem-Aranha." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g" data-images="Busto Black Spiderman front.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Busto Black Spiderman front.png" alt="Black Spiderman"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Bustos</div>
+                        <div class="card-name">Black Spiderman</div>
+                        <div class="card-desc">Busto impressionante com o traje negro do Homem-Aranha.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="busto" data-code="#BUS-04" data-title="Incrivel Hulk"
+                    data-desc="Hulk esmaga! Busto robusto e cheio de fúria." data-price="Por grama"
+                    data-price-sub="~ R$ 0,50 a 0,75/g"
+                    data-images="Incrivel Hulk busto front.png,Incrivel Hulk side.png,Incrivel Hulk back.png"
+                    onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Incrivel Hulk busto front.png" alt="Incrivel Hulk"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Bustos</div>
+                        <div class="card-name">Incrivel Hulk</div>
+                        <div class="card-desc">Hulk esmaga! Busto robusto e cheio de fúria impresso em 3D.</div>
+                        <div class="card-foot">
+                            <div class="price">Por grama <span>~ R$ 0,50 a 0,75/g</span></div><button
+                                class="btn-ped">Ver mais</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NOVAS LOGOS / DECORATIVOS -->
+                <div class="card" data-cat="deco" data-code="#DEC-04" data-title="Avengers Logo"
+                    data-desc="O famoso logo dos Vingadores para enfeitar seu setup." data-price="R$ 35,00"
+                    data-price-sub="a partir de" data-images="Avegenrs Logo Front.png" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Avegenrs Logo Front.png" alt="Avengers Logo"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Decorativos</div>
+                        <div class="card-name">Avengers Logo</div>
+                        <div class="card-desc">O famoso logo dos Vingadores para enfeitar seu setup.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 35,00 <span>a partir de</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" data-cat="deco" data-code="#DEC-05" data-title="Logo Marvel"
+                    data-desc="Placa decorativa clássica da Marvel." data-price="R$ 35,00" data-price-sub="a partir de"
+                    data-images="Logo Marvel front.png" onclick="openProductModal(this)">
+                    <div class="card-thumb"><img src="Logo Marvel front.png" alt="Logo Marvel"></div>
+                    <div class="card-body">
+                        <div class="card-cat">Decorativos</div>
+                        <div class="card-name">Logo Marvel</div>
+                        <div class="card-desc">Placa decorativa clássica da Marvel para sua coleção.</div>
+                        <div class="card-foot">
+                            <div class="price">R$ 35,00 <span>a partir de</span></div><button class="btn-ped">Ver
+                                mais</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </div> <!-- end page-catalogo -->
+
+    <!-- MODAL OVERLAY -->
+    <div id="modal-overlay" onclick="closeModal(event)">
+        <div class="product-modal" onclick="event.stopPropagation()">
+            <button class="modal-close" onclick="closeModalForce()">✕</button>
+            <div class="modal-thumb" id="modal-img"></div>
+            <div class="modal-body">
+                <div class="modal-code" id="modal-code">#CODIGO</div>
+                <div class="modal-name" id="modal-title">Nome do Produto</div>
+                <div class="modal-desc" id="modal-desc">Descrição detalhada do produto.</div>
+                <div class="modal-price" id="modal-price">R$ 00,00 <span>informação extra</span></div>
+                <button class="btn-quero" id="modal-btn" onclick="sendWhatsApp()">QUERO ESSE</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- HOW -->
+    <section class="how-wrapper" id="how-wrapper">
+        <div class="how-inner">
+            <h2 style="text-align:center; margin-bottom: 40px;">COMO <span class="acc">FUNCIONA</span></h2>
+
+            <div class="how-carousel-wrap">
+                <div class="how-text-side">
+                    <div class="how-slide active">
+                        <div class="step-n">1</div>
+                        <div class="step-t">Escolha ou descreva</div>
+                        <div class="step-d">Navegue pelo catálogo ou mande sua ideia no WhatsApp. Aceitamos referências, desenhos ou links.</div>
+                    </div>
+                    <div class="how-slide">
+                        <div class="step-n">2</div>
+                        <div class="step-t">Receba o orçamento</div>
+                        <div class="step-d">Preço transparente por grama ou valor fixo para peças menores. Aprovou, a mágica começa.</div>
+                    </div>
+                    <div class="how-slide">
+                        <div class="step-n">3</div>
+                        <div class="step-t">Impressão 3D</div>
+                        <div class="step-d">Peça impressa em alta resolução com filamento premium. Resistência e riqueza de detalhes.</div>
+                    </div>
+                    <div class="how-slide">
+                        <div class="step-n">4</div>
+                        <div class="step-t">Entrega rápida</div>
+                        <div class="step-d">Retirada local ou entrega combinada. Seu objeto sai do digital para suas mãos em até 48 horas.</div>
+                    </div>
+
+                    <div class="how-controls">
+                        <button class="how-btn" onclick="prevHow()">❮</button>
+                        <button class="how-btn" onclick="nextHow()">❯</button>
+                        <div class="how-dots">
+                            <div class="how-dot active" onclick="goHow(0)"></div>
+                            <div class="how-dot" onclick="goHow(1)"></div>
+                            <div class="how-dot" onclick="goHow(2)"></div>
+                            <div class="how-dot" onclick="goHow(3)"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="how-3d-side">
+                    <canvas id="how-canvas-3d"></canvas>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="contact-wrapper">
+        <div class="contact-inner">
+            <h2>FALE <span class="acc">CONOSCO</span></h2>
+            <p class="sec-sub">Qualquer ideia, projeto personalizado ou dúvida — chame no WhatsApp e responderemos
+                rapidamente com seu orçamento grátis!</p>
+            <div class="ctact-grid">
+                <div class="cta-card" onclick="openWA()">
+                    <div class="cta-ico ico-wpp">📱</div>
+                    <div class="cta-info">
+                        <div class="cta-l">WhatsApp</div>
+                        <div class="cta-v">(98) 9 7029-3299</div>
+                    </div>
+                </div>
+                <div class="cta-card" onclick="openIG()">
+                    <div class="cta-ico ico-ig">📸</div>
+                    <div class="cta-info">
+                        <div class="cta-l">Instagram</div>
+                        <div class="cta-v">@theflashtechltda</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+        <div class="foot-in">
+            <div class="foot-logo" onclick="goTo('.hero')" style="cursor:pointer;"><span class="fl">FLASHING</span>3D
+            </div>
+            <div class="foot-links"><a onclick="openWA()">WhatsApp</a><a onclick="openIG()">Instagram</a></div>
+            <div class="foot-copy">© 2026 Flashing 3D. Todos os direitos reservados.</div>
+        </div>
+    </footer>
+    
+    <div class="mouse-glow" id="global-glow"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // FUNÇÕES BÁSICAS
+        function openWA() { window.open('https://wa.me/5598970293299', '_blank'); }
+        function openIG() { window.open('https://instagram.com/theflashtechltda', '_blank'); }
+        function goTo(sel) { document.querySelector(sel)?.scrollIntoView({ behavior: 'smooth' }); }
+
+        // MOUSE GLOBAL
+        window.globalMouseX = 0;
+        window.globalMouseY = 0;
+        window.addEventListener('mousemove', e => {
+            window.globalMouseX = (e.clientX / window.innerWidth) * 2 - 1;
+            window.globalMouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+            const glow = document.getElementById('global-glow');
+            if(glow) {
+                glow.style.left = e.clientX + 'px';
+                glow.style.top = e.clientY + 'px';
+            }
+        });
+
+        function filterCat(btn, cat) {
+            document.querySelectorAll('.cat').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('#grid .card').forEach(c => {
+                c.style.display = (cat === 'all' || c.dataset.cat === cat) ? 'flex' : 'none';
+            });
+        }
+
+        // TILT EFFECT FOR CARDS
+        function initTilt() {
+            document.querySelectorAll('.card').forEach(card => {
+                card.addEventListener('mousemove', e => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    const rotateX = (y - centerY) / 10;
+                    const rotateY = (centerX - x) / 10;
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.02)`;
+                });
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale(1)`;
+                });
+            });
+        }
+        initTilt();
+
+        // LÓGICA DO MODAL
+        let currentProductCode = "";
+        let currentImages = [];
+        let currentImageIndex = 0;
+
+        function openProductModal(cardEl) {
+            const code = cardEl.getAttribute('data-code');
+            const title = cardEl.getAttribute('data-title');
+            const desc = cardEl.getAttribute('data-desc');
+            const price = cardEl.getAttribute('data-price');
+            const priceSub = cardEl.getAttribute('data-price-sub');
+            const imagesAttr = cardEl.getAttribute('data-images');
+            const thumbHTML = cardEl.querySelector('.card-thumb').innerHTML;
+
+            currentProductCode = code;
+
+            document.getElementById('modal-code').innerText = code;
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-desc').innerText = desc;
+            document.getElementById('modal-price').innerHTML = `${price} <span>${priceSub}</span>`;
+
+            if (imagesAttr) {
+                currentImages = imagesAttr.split(',');
+                currentImageIndex = 0;
+                let html = `<div class="carousel">`;
+                currentImages.forEach((src, i) => {
+                    html += `<img src="${src}" class="${i === 0 ? 'active' : ''}">`;
+                });
+                if (currentImages.length > 1) {
+                    html += `<button class="carousel-btn carousel-prev" onclick="prevImg(event)">❮</button>`;
+                    html += `<button class="carousel-btn carousel-next" onclick="nextImg(event)">❯</button>`;
+                    html += `<div class="carousel-dots">`;
+                    currentImages.forEach((_, i) => {
+                        html += `<div class="carousel-dot ${i === 0 ? 'active' : ''}" onclick="goToImg(event, ${i})"></div>`;
+                    });
+                    html += `</div>`;
+                }
+                html += `</div>`;
+                document.getElementById('modal-img').innerHTML = html;
+            } else {
+                // Clean badge from thumb HTML for modal
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = thumbHTML;
+                const badge = tempDiv.querySelector('.badge');
+                if (badge) badge.remove();
+                document.getElementById('modal-img').innerHTML = tempDiv.innerHTML;
+            }
+
+            document.getElementById('modal-overlay').classList.add('active');
+        }
+
+        function prevImg(e) { e.stopPropagation(); currentImageIndex = (currentImageIndex - 1 + currentImages.length) % currentImages.length; updateCarousel(); }
+        function nextImg(e) { e.stopPropagation(); currentImageIndex = (currentImageIndex + 1) % currentImages.length; updateCarousel(); }
+        function goToImg(e, idx) { e.stopPropagation(); currentImageIndex = idx; updateCarousel(); }
+        function updateCarousel() {
+            document.querySelectorAll('.carousel img').forEach((img, i) => img.classList.toggle('active', i === currentImageIndex));
+            document.querySelectorAll('.carousel-dot').forEach((dot, i) => dot.classList.toggle('active', i === currentImageIndex));
+        }
+
+        function closeModal(event) {
+            if (event.target.id === 'modal-overlay') {
+                document.getElementById('modal-overlay').classList.remove('active');
+            }
+        }
+
+        function closeModalForce() {
+            document.getElementById('modal-overlay').classList.remove('active');
+        }
+
+        function sendWhatsApp() {
+            const msg = `Olá! Quero este produto com o código ${currentProductCode}`;
+            const url = `https://wa.me/5598970293299?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+        }
+
+        // LÓGICA THREE.JS (RAIO NEON DUPLO - DESENHO PRECISO)
+        function init3D() {
+            const canvas = document.getElementById('hero-canvas');
+            const W = canvas.parentElement.offsetWidth, H = canvas.parentElement.offsetHeight;
+            const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(W, H);
+            renderer.setClearColor(0, 0);
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 200);
+            camera.position.set(0, 0, 8);
+
+            // Iluminação
+            scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+            const dl1 = new THREE.DirectionalLight(0xFF5500, 2.5); dl1.position.set(3, 3, 5); scene.add(dl1);
+            const dl2 = new THREE.DirectionalLight(0xffffff, 1.0); dl2.position.set(-4, 2, 3); scene.add(dl2);
+            const dl3 = new THREE.DirectionalLight(0xFF9944, 1.5); dl3.position.set(1, -4, 2); scene.add(dl3);
+
+            const mouseLight = new THREE.PointLight(0xFF5500, 0, 5);
+            scene.add(mouseLight);
+
+            // Raio 3D Estilizado (Design Fiel à Imagem)
+            function createLightningGeometry() {
+                const shape = new THREE.Shape();
+                // Pontos para um raio clássico e afiado (6 pontos)
+                shape.moveTo(0.5, 4.0);    // Topo
+                shape.lineTo(2.2, 0.2);    // Meio Direito
+                shape.lineTo(0.4, 0.2);    // Recuo Direito
+                shape.lineTo(-0.5, -4.0);  // Ponta Inferior
+                shape.lineTo(-2.2, -0.2);  // Meio Esquerdo
+                shape.lineTo(-0.4, -0.2);  // Recuo Esquerdo
+                shape.lineTo(0.5, 4.0);    // Topo
+
+                const extrudeSettings = {
+                    steps: 1,
+                    depth: 0.3,
+                    bevelEnabled: true,
+                    bevelThickness: 0.1,
+                    bevelSize: 0.1,
+                    bevelOffset: 0,
+                    bevelSegments: 4
+                };
+
+                const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+                geo.center(); 
+                return geo;
+            }
+
+            const tkGeo = createLightningGeometry();
+            const tkMat = new THREE.MeshPhysicalMaterial({
+                color: 0x050505,
+                emissive: 0xFF6600,
+                emissiveIntensity: 4.0,
+                metalness: 1.0,
+                roughness: 0.05,
+                clearcoat: 1.0
+            });
+            const tk = new THREE.Mesh(tkGeo, tkMat);
+
+            let baseScale = 0.85;
+            let basePosX = 0.0;
+            let basePosY = 0.0;
+
+            tk.position.set(basePosX, basePosY, 0);
+            tk.scale.setScalar(baseScale);
+            scene.add(tk);
+
+            // Brilho Neon (Wireframe suave)
+            const wMat = new THREE.MeshBasicMaterial({ 
+                color: 0xFF5500, 
+                wireframe: true, 
+                transparent: true, 
+                opacity: 0.4,
+                blending: THREE.AdditiveBlending
+            });
+            const wm = new THREE.Mesh(tkGeo, wMat);
+            wm.position.copy(tk.position);
+            wm.scale.copy(tk.scale).multiplyScalar(1.05);
+            scene.add(wm);
+
+            // Partículas orbitando cubo
+            const pGeo = new THREE.SphereGeometry(0.06, 7, 7);
+            const particles = [];
+            for (let i = 0; i < 25; i++) {
+                const pm = new THREE.MeshBasicMaterial({ color: 0xFF5500, transparent: true, opacity: 0.6 + Math.random() * 0.4 });
+                const p = new THREE.Mesh(pGeo, pm);
+                const r = 2.2 + Math.random() * 1.8, ang = Math.random() * Math.PI * 2, elv = (Math.random() - .5) * Math.PI;
+                p.userData = { r, ang, elv, spd: 0.005 + Math.random() * 0.015, basex: basePosX, basey: basePosY };
+                scene.add(p); particles.push(p);
+            }
+
+            // Interação do Mouse / Raycaster
+            const raycaster = new THREE.Raycaster();
+            const mouse = new THREE.Vector2(-10, -10);
+            let drag = false, px = 0, py = 0, rx = 0, ry = 0, autoR = 0;
+            let targetScale = baseScale;
+            let currentScale = baseScale;
+
+            canvas.addEventListener('mousedown', e => { drag = true; px = e.clientX; py = e.clientY; canvas.style.cursor = 'grabbing'; });
+            window.addEventListener('mouseup', () => { drag = false; canvas.style.cursor = 'grab'; });
+
+            window.addEventListener('mousemove', e => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                mouse.x = (x / rect.width) * 2 - 1;
+                mouse.y = -(y / rect.height) * 2 + 1;
+                if (drag) { ry += (e.clientX - px) * 0.013; rx += (e.clientY - py) * 0.013; px = e.clientX; py = e.clientY; }
+            });
+
+            canvas.addEventListener('touchstart', e => {
+                const t = e.touches[0]; drag = true; px = t.clientX; py = t.clientY;
+                const rect = canvas.getBoundingClientRect();
+                mouse.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
+            }, { passive: true });
+            window.addEventListener('touchend', () => { drag = false; mouse.x = -10; mouse.y = -10; });
+            window.addEventListener('touchmove', e => {
+                const t = e.touches[0];
+                const rect = canvas.getBoundingClientRect();
+                mouse.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
+                if (drag) { ry += (t.clientX - px) * 0.013; rx += (t.clientY - py) * 0.013; px = t.clientX; py = t.clientY; }
+            }, { passive: true });
+
+            const planeGeo = new THREE.PlaneGeometry(20, 20);
+            const plane = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ visible: false }));
+            plane.position.z = 0;
+            scene.add(plane);
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                raycaster.setFromCamera(mouse, camera);
+                const planeIntersects = raycaster.intersectObject(plane);
+                if (planeIntersects.length > 0) {
+                    mouseLight.position.copy(planeIntersects[0].point);
+                    mouseLight.position.z += 1;
+                }
+
+                const tkIntersects = raycaster.intersectObject(tk);
+                if (tkIntersects.length > 0 || drag) {
+                    targetScale = baseScale * 1.15;
+                    mouseLight.intensity = 5.0;
+                    document.body.style.cursor = 'pointer';
+                    tkMat.emissive.setHex(0xFF7700); 
+                    tkMat.emissiveIntensity = 5.0;
+                } else {
+                    targetScale = baseScale;
+                    mouseLight.intensity = 0;
+                    document.body.style.cursor = 'default';
+                    tkMat.emissive.setHex(0xFF4400);
+                    tkMat.emissiveIntensity = 3.5;
+                }
+
+                currentScale += (targetScale - currentScale) * 0.15;
+                tk.scale.setScalar(currentScale);
+                wm.scale.setScalar(currentScale);
+
+                if (!drag) {
+                    autoR += 0.005;
+                    // Segue o mouse global de forma sutil
+                    rx += ((-window.globalMouseY * 0.5) - rx) * 0.05;
+                    ry += ((window.globalMouseX * 0.5) - ry) * 0.05;
+                }
+
+                tk.rotation.x = rx; tk.rotation.y = ry + autoR; tk.rotation.z = -0.15;
+                wm.rotation.x = rx; wm.rotation.y = ry + autoR; wm.rotation.z = -0.15;
+
+                const t = Date.now() * 0.001;
+                particles.forEach(p => {
+                    p.userData.ang += p.userData.spd;
+                    const a = p.userData.ang, r = p.userData.r, el = p.userData.elv;
+                    p.position.x = p.userData.basex + Math.cos(a) * r * Math.cos(el);
+                    p.position.y = p.userData.basey + Math.sin(el + t * 0.3) * r * 0.6;
+                    p.position.z = Math.sin(a) * r * 0.45;
+                });
+
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+                const W2 = canvas.parentElement.offsetWidth, H2 = canvas.parentElement.offsetHeight;
+                if (W2 > 0 && H2 > 0) {
+                    renderer.setSize(W2, H2);
+                    camera.aspect = W2 / H2;
+                    camera.updateProjectionMatrix();
+                }
+            });
+        }
+
+        if (typeof THREE !== 'undefined') init3D();
+        else document.querySelector('script[src*="three"]').addEventListener('load', init3D);
+
+        // SPA LOGIC
+        function changePage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-' + pageId).classList.add('active');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            // Resize event to fix canvas rendering after display block
+            setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
+        }
+
+        // HOW CAROUSEL LOGIC
+        let howIndex = 0;
+        const howTotal = 4;
+        function prevHow() { howIndex = (howIndex - 1 + howTotal) % howTotal; updateHow(); }
+        function nextHow() { howIndex = (howIndex + 1) % howTotal; updateHow(); }
+        function goHow(idx) { howIndex = idx; updateHow(); }
+        function updateHow() {
+            document.querySelectorAll('.how-slide').forEach((s, i) => s.classList.toggle('active', i === howIndex));
+            document.querySelectorAll('.how-dot').forEach((d, i) => d.classList.toggle('active', i === howIndex));
+            if (window.updateHowMesh) window.updateHowMesh(howIndex);
+        }
+
+        // HOW 3D
+        function initHow3D() {
+            const canvas = document.getElementById('how-canvas-3d');
+            if (!canvas) return;
+            const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+            camera.position.set(0, 0, 6);
+
+            const dl = new THREE.DirectionalLight(0xffffff, 2);
+            dl.position.set(5, 5, 5);
+            scene.add(dl);
+            const dl2 = new THREE.DirectionalLight(0xFF5500, 1);
+            dl2.position.set(-5, -5, 5);
+            scene.add(dl2);
+            const al = new THREE.AmbientLight(0xFF5500, 0.4);
+            scene.add(al);
+
+            // Advanced material for a glass/hologram look
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: 0x222222, emissive: 0xFF5500, emissiveIntensity: 0.3,
+                metalness: 0.9, roughness: 0.1, clearcoat: 1.0, clearcoatRoughness: 0.1, wireframe: false
+            });
+            const wireMat = new THREE.LineBasicMaterial({ color: 0xFF5500, transparent: true, opacity: 0.5 });
+
+            const groups = [];
+
+            // 1. Escolha (Gyroscope Rings)
+            const g1 = new THREE.Group();
+            const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.05, 16, 100), mat);
+            const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.05, 16, 100), mat);
+            const r3 = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.05, 16, 100), mat);
+            r2.rotation.x = Math.PI / 2; r3.rotation.y = Math.PI / 2;
+            g1.add(r1, r2, r3);
+            const core1 = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 32), new THREE.MeshStandardMaterial({ color: 0xFF5500, emissive: 0xFF5500, emissiveIntensity: 1 }));
+            g1.add(core1);
+            groups.push(g1);
+
+            // 2. Orçamento (Icosahedron/Crystal)
+            const g2 = new THREE.Group();
+            const ico = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 0), mat);
+            const icoWire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.3, 0)), wireMat);
+            g2.add(ico, icoWire);
+            groups.push(g2);
+
+            // 3. Impressão (Pulsing TorusKnot)
+            const g3 = new THREE.Group();
+            const tk = new THREE.Mesh(new THREE.TorusKnotGeometry(0.9, 0.25, 128, 16), mat);
+            const tkWire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.TorusKnotGeometry(0.9, 0.25, 128, 16)), wireMat);
+            tkWire.scale.setScalar(1.05);
+            g3.add(tk, tkWire);
+            groups.push(g3);
+
+            // 4. Entrega (Multi-layer Box)
+            const g4 = new THREE.Group();
+            const boxOuter = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2, 2, 2)), wireMat);
+            const boxInner = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), mat);
+            g4.add(boxOuter, boxInner);
+            groups.push(g4);
+
+            let currentGroup = groups[0];
+            scene.add(currentGroup);
+
+            window.updateHowMesh = function (idx) {
+                scene.remove(currentGroup);
+                currentGroup = groups[idx];
+                currentGroup.rotation.set(0, 0, 0);
+                scene.add(currentGroup);
+            };
+
+            // Interactivity (Drag to Rotate)
+            let drag = false, px = 0, py = 0;
+            let targetRx = 0, targetRy = 0;
+            let rx = 0, ry = 0;
+
+            canvas.addEventListener('mousedown', e => { drag = true; px = e.clientX; py = e.clientY; canvas.style.cursor = 'grabbing'; });
+            window.addEventListener('mouseup', () => { drag = false; canvas.style.cursor = 'grab'; });
+            window.addEventListener('mousemove', e => {
+                if (drag) { targetRy += (e.clientX - px) * 0.01; targetRx += (e.clientY - py) * 0.01; px = e.clientX; py = e.clientY; }
+            });
+
+            canvas.addEventListener('touchstart', e => { const t = e.touches[0]; drag = true; px = t.clientX; py = t.clientY; }, { passive: true });
+            window.addEventListener('touchend', () => { drag = false; });
+            window.addEventListener('touchmove', e => {
+                const t = e.touches[0];
+                if (drag) { targetRy += (t.clientX - px) * 0.01; targetRx += (t.clientY - py) * 0.01; px = t.clientX; py = t.clientY; }
+            }, { passive: true });
+
+            function render() {
+                requestAnimationFrame(render);
+                const parent = canvas.parentElement;
+                if (parent) {
+                    const w = parent.offsetWidth;
+                    const h = parent.offsetHeight;
+                    if (canvas.width !== w || canvas.height !== h) {
+                        renderer.setSize(w, h, false);
+                        camera.aspect = w / h;
+                        camera.updateProjectionMatrix();
+                    }
+                }
+
+                // Smooth rotation interpolation
+                rx += (targetRx - rx) * 0.1;
+                ry += (targetRy - ry) * 0.1;
+
+                // Auto rotate if not dragging
+                if (!drag) targetRy += 0.005;
+
+                currentGroup.rotation.x = rx;
+                currentGroup.rotation.y = ry;
+
+                // Specific internal animations
+                if (currentGroup === groups[0]) {
+                    groups[0].children[0].rotation.x += 0.01;
+                    groups[0].children[1].rotation.y += 0.02;
+                    groups[0].children[2].rotation.z += 0.015;
+                } else if (currentGroup === groups[2]) {
+                    groups[2].children[0].rotation.z += 0.01;
+                    groups[2].children[1].rotation.z -= 0.01;
+                }
+
+                renderer.render(scene, camera);
+            }
+            render();
+        }
+
+        if (typeof THREE !== 'undefined') { initHow3D(); }
+        else document.querySelector('script[src*="three"]').addEventListener('load', initHow3D);
+
+    </script>
+</body>
+
+</html>
